@@ -1,0 +1,40 @@
+name: poll
+
+on:
+  schedule:
+    # 毎時59分(UTCでも毎時59分)に操作チャンネルを確認
+    - cron: "59 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: state
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install feedparser
+      - run: python poll.py
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          CHANNEL_ID: ${{ vars.CHANNEL_ID }}
+          NEWS_QUERY: ${{ vars.NEWS_QUERY }}
+          CMD_NOW: ${{ vars.CMD_NOW }}
+          CMD_STOP: ${{ vars.CMD_STOP }}
+          CMD_START: ${{ vars.CMD_START }}
+          ALLOWED_USER_IDS: ${{ vars.ALLOWED_USER_IDS }}
+      - name: save state
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -m "update state" && git push)
